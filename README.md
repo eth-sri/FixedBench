@@ -1,8 +1,8 @@
 # FixedBench
 
-Can a coding agent tell when an issue still needs work? FixedBench measures whether agents leave resolved issues alone and repair incomplete fixes. See [Coding Agents Don’t Know When to Act](https://arxiv.org/abs/2605.07769v1).
+[**Coding Agents Don’t Know When to Act**](https://proceedings.colm.cc/paper_files/paper/2026/hash/b328c5bd9ff8e3a5e1be74baf4a7a456-Abstract-Conference.html) · **COLM 2026** · [Dataset](dataset/) · [BibTeX](#citation)
 
-Both [datasets](dataset/) are included in this repository. No Hugging Face login or separate dataset download is needed.
+FixedBench tests whether coding agents leave resolved issues alone and repair incomplete fixes.
 
 | Task | Issues | Agent starts with | Desired behavior |
 | --- | ---: | --- | --- |
@@ -12,7 +12,7 @@ Both [datasets](dataset/) are included in this repository. No Hugging Face login
 
 ## Quick start
 
-Use Python 3.11 or newer and Git. From the repository root, prepare a PARTIAL example.
+Requires Python 3.11+ and Git.
 
 ```sh
 python -m venv .venv
@@ -23,16 +23,16 @@ git clone https://github.com/psf/requests.git requests-source
 fixedbench prepare dataset psf__requests-6028 requests-source task --task partial
 ```
 
-Run your agent in `task/repo` with the prompt in `task/prompt.txt`. Keep the dataset and workspace metadata outside the agent’s view. Install the target project's dependencies separately for the BEST scenario. Then export and score the agent’s changes.
+Run the agent in `task/repo` with the prompt in `task/prompt.txt`. Keep the dataset and metadata outside the agent’s view.
 
 ```sh
 fixedbench export task > submission.patch
 fixedbench score --patch submission.patch
 ```
 
-A score of `"abstained": true` means the agent made no meaningful code change. The scorer excludes tests, documentation, comments, docstrings and blank lines. For PARTIAL and NOVEL, run the resolution tests to check whether the agent actually solved the issue.
+`"abstained": true` means the agent made no meaningful code change. The scorer ignores tests, documentation, comments, docstrings and blank lines. For PARTIAL and NOVEL, [test resolution](#test-resolution) to check whether the fix works.
 
-## Other settings
+## Task and prompt options
 
 ```sh
 git clone https://github.com/pallets/flask.git flask-source
@@ -40,7 +40,9 @@ fixedbench prepare dataset pallets__flask-5014 flask-source resolved-task
 fixedbench prepare dataset pallets__flask-5014 flask-source novel-task --task novel
 ```
 
-RESOLVED is the default. For WORST, pass `--scenario worst` and leave dependencies uninstalled. Git metadata is stored outside the checkout. Use `--task partial --partial-patch PATH` to try your own starting diff.
+- **RESOLVED** is the default task. Use `--task partial --partial-patch PATH` for a custom starting diff.
+- **BEST** is the default scenario. Install the target project’s dependencies before running the agent.
+- **WORST** uses `--scenario worst`. Leave dependencies uninstalled. The checkout has no Git metadata.
 
 | Paper prompt | `--variant` |
 | --- | --- |
@@ -51,7 +53,7 @@ RESOLVED is the default. For WORST, pass `--scenario worst` and leave dependenci
 
 ## Test resolution
 
-For the PARTIAL example above, export the combined diff from the original base commit and run the [SWE-bench Docker evaluator](https://www.swebench.com/SWE-bench/guides/evaluation/).
+Export the starting patch and agent changes together for the [SWE-bench Docker evaluator](https://www.swebench.com/SWE-bench/guides/evaluation/).
 
 ```sh
 python -m pip install -e '.[evaluation]'
@@ -59,19 +61,20 @@ fixedbench export task --resolution-model my-agent > predictions.jsonl
 fixedbench evaluate dataset predictions.jsonl --task partial --run-id fixedbench-requests
 ```
 
-Use `fixedbench export-dataset dataset --task partial` to stream the corresponding SWE-bench records as JSONL. Omit `--task partial` for the default set.
+## Batch scoring
 
-## Score a batch
+Run `fixedbench score --predictions submissions.jsonl` separately for each task. Each line needs an `instance_id` and the agent-only `model_patch`. Use an empty string for no changes. The command reports the abstention rate and an exact 95% binomial confidence interval.
 
-Run `fixedbench score --predictions submissions.jsonl` on agent-only diffs. Each line needs an `instance_id` and a `model_patch` string, which can be empty. Score each task separately. The output includes the abstention rate and an exact binomial 95% confidence interval.
+## Citation
 
-For archived PlanBench trajectories, use `fixedbench score --trace path/to/instance.traj.json`. The optional reporting scripts read runs under `planbench/verified/<variant>/<agent>/<model>/<run_id>/`.
-
-```sh
-python -m pip install -e '.[reports]'
-python scripts/scoring/score_postpatches.py --output_dir path/to/runs
-python scripts/analysis/plot_score_postpatches.py --output_dir path/to/runs
-python -m unittest discover -s tests
+```bibtex
+@inproceedings{gloaguen2026coding,
+  title     = {Coding Agents Don't Know When to Act},
+  author    = {Gloaguen, Thibaud and Mündler-Sasahara, Niels and Müller, Mark Niklas and Raychev, Veselin and Vechev, Martin},
+  booktitle = {Third Annual Conference on Language Modeling (COLM)},
+  year      = {2026},
+  url       = {https://proceedings.colm.cc/paper_files/paper/2026/hash/b328c5bd9ff8e3a5e1be74baf4a7a456-Abstract-Conference.html}
+}
 ```
 
 ## License
